@@ -17,6 +17,10 @@
   form { display: flex; gap: 8px; }
   input { flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid #2c2f36; background: #1a1c21; color: inherit; font: inherit; }
   button { padding: 10px 18px; border: 0; border-radius: 8px; background: #3a3f4a; color: inherit; font: inherit; cursor: pointer; }
+  #examples { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  #examples button { padding: 6px 12px; font-size: 14px; background: #1f2229; border: 1px solid #2c2f36; }
+  .thinking::after { content: ""; animation: dots 1.2s steps(4) infinite; }
+  @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
   button:disabled { opacity: .5; cursor: default; }
 </style>
 </head>
@@ -24,6 +28,11 @@
 <main>
   <h1>FastAPI docs assistant</h1>
   <p class="sub">Answers come only from the FastAPI documentation, with the sources it used.</p>
+  <div id="examples">
+    <button type="button">How do I make a query parameter optional?</button>
+    <button type="button">How do I return a custom status code?</button>
+    <button type="button">How do I enable CORS?</button>
+  </div>
   <div id="chat"></div>
   <form id="form">
     <input id="question" placeholder="Ask anything about FastAPI..." autocomplete="off">
@@ -35,6 +44,14 @@ const chat = document.getElementById("chat");
 const form = document.getElementById("form");
 const box = document.getElementById("question");
 const send = document.getElementById("send");
+
+function thinking() {
+  const bubble = document.createElement("div");
+  bubble.className = "a thinking";
+  bubble.textContent = "Thinking";
+  chat.appendChild(bubble);
+  return bubble;
+}
 
 function show(text, kind, sources) {
   const bubble = document.createElement("div");
@@ -56,6 +73,7 @@ form.addEventListener("submit", async (event) => {
   show(text, "q");
   box.value = "";
   send.disabled = true;
+  const waiting = thinking();
   try {
     const response = await fetch("/ask", {
       method: "POST",
@@ -63,17 +81,26 @@ form.addEventListener("submit", async (event) => {
       body: JSON.stringify({ text: text }),
     });
     const data = await response.json();
+    waiting.remove();
     if (!response.ok) {
       show(data.detail, "a");
     } else {
       show(data.answer, "a", data.sources);
     }
   } catch (error) {
+    waiting.remove();
     show("Something went wrong. Please try again.", "a");
   }
   send.disabled = false;
   box.focus();
 });
+
+for (const example of document.querySelectorAll("#examples button")) {
+  example.addEventListener("click", () => {
+    box.value = example.textContent;
+    form.requestSubmit();
+  });
+}
 </script>
 </body>
 </html>
