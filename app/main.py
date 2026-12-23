@@ -84,4 +84,4 @@ def ask(question: Question):
         source_list += f"[{i}] {file} > {heading}\n"
 
     prompt = f"{sources}Question: {question.text}"
-    return StreamingResponse(write_answer(prompt, question_id, source_list), media_type="text/plain")
+    return StreamingResponse(write_answer(prompt, question_id, source_list), media_type="text/event-stream")
