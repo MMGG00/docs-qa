@@ -13,7 +13,6 @@
   .q, .a { padding: 10px 14px; border-radius: 12px; max-width: 90%; white-space: pre-wrap; }
   .q { align-self: flex-end; background: #2f5fd0; }
   .a { align-self: flex-start; background: #1f2229; border: 1px solid #2c2f36; }
-  .sources { margin-top: 8px; font-size: 13px; color: #9a9fab; }
   form { display: flex; gap: 8px; }
   input { flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid #2c2f36; background: #1a1c21; color: inherit; font: inherit; }
   button { padding: 10px 18px; border: 0; border-radius: 8px; background: #3a3f4a; color: inherit; font: inherit; cursor: pointer; }
@@ -53,16 +52,10 @@ function thinking() {
   return bubble;
 }
 
-function show(text, kind, sources) {
+function show(text, kind) {
   const bubble = document.createElement("div");
   bubble.className = kind;
   bubble.textContent = text;
-  if (sources) {
-    const list = document.createElement("div");
-    list.className = "sources";
-    list.textContent = sources.map((s, i) => "[" + (i + 1) + "] " + s).join("\n");
-    bubble.appendChild(list);
-  }
   chat.appendChild(bubble);
 }
 
@@ -80,12 +73,20 @@ form.addEventListener("submit", async (event) => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text: text }),
     });
-    const data = await response.json();
-    waiting.remove();
     if (!response.ok) {
+      const data = await response.json();
+      waiting.remove();
       show(data.detail, "a");
     } else {
-      show(data.answer, "a", data.sources);
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      let answer = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        answer += value;
+        waiting.className = "a";
+        waiting.textContent = answer;
+      }
     }
   } catch (error) {
     waiting.remove();
