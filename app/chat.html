@@ -10,9 +10,12 @@
   h1 { font-size: 22px; margin: 0 0 6px; }
   p.sub { margin: 0 0 20px; color: #9a9fab; }
   #chat { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
-  .q, .a { padding: 10px 14px; border-radius: 12px; max-width: 90%; white-space: pre-wrap; }
+  .q, .a { padding: 10px 14px; border-radius: 12px; max-width: 90%; }
   .q { align-self: flex-end; background: #2f5fd0; }
   .a { align-self: flex-start; background: #1f2229; border: 1px solid #2c2f36; }
+  .a pre { background: #101114; padding: 10px 12px; border-radius: 8px; overflow-x: auto; }
+  .a code { font-family: Consolas, monospace; font-size: 14px; }
+  .sources { margin-top: 10px; font-size: 13px; color: #9a9fab; white-space: pre-wrap; }
   form { display: flex; gap: 8px; }
   input { flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid #2c2f36; background: #1a1c21; color: inherit; font: inherit; }
   button { padding: 10px 18px; border: 0; border-radius: 8px; background: #3a3f4a; color: inherit; font: inherit; cursor: pointer; }
@@ -22,6 +25,8 @@
   @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
   button:disabled { opacity: .5; cursor: default; }
 </style>
+<script src="https://cdn.jsdelivr.net/npm/marked@18.4.4/lib/marked.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.2/dist/purify.min.js"></script>
 </head>
 <body>
 <main>
@@ -59,6 +64,17 @@ function show(text, kind) {
   chat.appendChild(bubble);
 }
 
+function showAnswer(bubble, answer) {
+  const [text, sources] = answer.split("\n\nSources:\n[1] ");
+  bubble.innerHTML = DOMPurify.sanitize(marked.parse(text));
+  if (sources) {
+    const list = document.createElement("div");
+    list.className = "sources";
+    list.textContent = "Sources:\n[1] " + sources;
+    bubble.appendChild(list);
+  }
+}
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const text = box.value.trim();
@@ -85,7 +101,7 @@ form.addEventListener("submit", async (event) => {
         if (done) break;
         answer += value;
         waiting.className = "a";
-        waiting.textContent = answer;
+        showAnswer(waiting, answer);
       }
     }
   } catch (error) {
