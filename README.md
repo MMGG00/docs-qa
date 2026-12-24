@@ -6,7 +6,7 @@ Ask a question about FastAPI and get an answer written from the FastAPI docs, wi
 
 It's a RAG app (retrieval-augmented generation). The 159 pages of FastAPI's docs are split into 2,715 chunks, and each chunk is turned into a vector with the `all-MiniLM-L6-v2` embedding model. The vectors are stored in Postgres with pgvector. For each question, the app finds the 5 closest chunks by cosine distance and sends them to Claude, which answers from those chunks only and cites them. If the chunks don't answer the question, it says it doesn't know.
 
-Built while learning RAG, with Claude as a tutor; I can explain every line.
+Built while learning RAG, with Claude as a tutor. Claude wrote the chat page :)
 
 ## Files
 
