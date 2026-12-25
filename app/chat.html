@@ -17,10 +17,14 @@
   .a code { font-family: Consolas, monospace; font-size: 14px; }
   .sources { margin-top: 10px; font-size: 13px; color: #9a9fab; white-space: pre-wrap; }
   form { display: flex; gap: 8px; }
-  input { flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid #2c2f36; background: #1a1c21; color: inherit; font: inherit; }
+  input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 8px; border: 1px solid #2c2f36; background: #1a1c21; color: inherit; font: inherit; }
   button { padding: 10px 18px; border: 0; border-radius: 8px; background: #3a3f4a; color: inherit; font: inherit; cursor: pointer; }
   #examples { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
   #examples button { padding: 6px 12px; font-size: 14px; background: #1f2229; border: 1px solid #2c2f36; }
+  #popular { margin-bottom: 20px; }
+  #popular p { margin: 0 0 6px; font-size: 14px; color: #9a9fab; }
+  #popular button { display: flex; justify-content: space-between; gap: 12px; width: 100%; margin-bottom: 6px; padding: 8px 12px; font-size: 14px; text-align: left; background: #1f2229; border: 1px solid #2c2f36; }
+  #popular .times { color: #9a9fab; white-space: nowrap; }
   .thinking::after { content: ""; animation: dots 1.2s steps(4) infinite; }
   @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
   button:disabled { opacity: .5; cursor: default; }
@@ -36,6 +40,9 @@
     <button type="button">How do I make a query parameter optional?</button>
     <button type="button">How do I return a custom status code?</button>
     <button type="button">How do I enable CORS?</button>
+  </div>
+  <div id="popular" hidden>
+    <p>Popular questions</p>
   </div>
   <div id="chat"></div>
   <form id="form">
@@ -75,19 +82,16 @@ function showAnswer(bubble, answer) {
   }
 }
 
-form.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const text = box.value.trim();
-  if (!text) return;
+async function ask(text, typed) {
+  if (send.disabled) return;
   show(text, "q");
-  box.value = "";
   send.disabled = true;
   const waiting = thinking();
   try {
     const response = await fetch("/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: text }),
+      body: JSON.stringify({ text: text, typed: typed }),
     });
     if (!response.ok) {
       const data = await response.json();
@@ -110,14 +114,40 @@ form.addEventListener("submit", async (event) => {
   }
   send.disabled = false;
   box.focus();
+}
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = box.value.trim();
+  if (!text || send.disabled) return;
+  box.value = "";
+  ask(text, true);
 });
 
 for (const example of document.querySelectorAll("#examples button")) {
-  example.addEventListener("click", () => {
-    box.value = example.textContent;
-    form.requestSubmit();
-  });
+  example.addEventListener("click", () => ask(example.textContent, false));
 }
+
+async function loadPopular() {
+  const response = await fetch("/popular");
+  if (!response.ok) return;
+  const list = document.getElementById("popular");
+  for (const item of await response.json()) {
+    const button = document.createElement("button");
+    button.type = "button";
+    const question = document.createElement("span");
+    question.textContent = item.question;
+    const times = document.createElement("span");
+    times.className = "times";
+    times.textContent = "asked " + item.times + " times";
+    button.append(question, times);
+    button.addEventListener("click", () => ask(item.question, false));
+    list.appendChild(button);
+    list.hidden = false;
+  }
+}
+
+loadPopular();
 </script>
 </body>
 </html>

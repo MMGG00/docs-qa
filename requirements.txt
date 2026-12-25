@@ -3,3 +3,5 @@ uvicorn
 anthropic
 psycopg[binary]
 sentence-transformers
+scikit-learn
+better-profanity
