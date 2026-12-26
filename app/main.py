@@ -26,7 +26,7 @@ After the answer, list the source numbers you used, like [1] or [2][4].
 If the sources don't answer the question, say you don't know instead of guessing."""
 
 with psycopg.connect(DATABASE_URL) as conn:
-    conn.execute("CREATE TABLE IF NOT EXISTS questions (id SERIAL PRIMARY KEY, question TEXT, answer TEXT, embedding vector(384), created_at TIMESTAMPTZ DEFAULT now())")
+    conn.execute("CREATE TABLE IF NOT EXISTS questions (id SERIAL PRIMARY KEY, question TEXT, answer TEXT, embedding vector(384), created_at TIMESTAMPTZ DEFAULT now(), first_words REAL, full_answer REAL)")
     conn.execute("CREATE TABLE IF NOT EXISTS question_sources (id SERIAL PRIMARY KEY, question_id INTEGER REFERENCES questions (id), file TEXT)")
     conn.execute("CREATE TABLE IF NOT EXISTS popular (id SERIAL PRIMARY KEY, question TEXT, embedding vector(384), times INTEGER)")
 
@@ -121,10 +121,21 @@ def popular():
     return [{"question": question, "times": times} for question, times in rows]
 
 
-def write_answer(prompt, question_id, source_list):
+@app.get("/stats")
+def stats():
+    with psycopg.connect(DATABASE_URL) as conn:
+        row = conn.execute("""
+            SELECT COUNT(*),
+                   percentile_cont(0.5) WITHIN GROUP (ORDER BY first_words),
+                   percentile_cont(0.5) WITHIN GROUP (ORDER BY full_answer)
+            FROM questions
+        """).fetchone()
+    return {"answers": row[0], "first_words": row[1], "full_answer": row[2]}
+
+
+def write_answer(prompt, question_id, source_list, start):
     answer = ""
-    start = time.time()
-    first = None
+    first_words = None
     with client.messages.stream(
         model="claude-haiku-5-5",
         max_tokens=16000,
@@ -132,16 +143,17 @@ def write_answer(prompt, question_id, source_list):
         messages=[{"role": "user", "content": prompt}],
     ) as stream:
         for piece in stream.text_stream:
-            if first is None:
-                first = time.time()
-                print("first words:", round(first - start, 2), flush=True)
+            if first_words is None:
+                first_words = time.time() - start
             answer += piece
             yield piece
-    done = time.time()
-    print("whole answer:", round(done - start, 2), flush=True)
+    full_answer = time.time() - start
 
     with psycopg.connect(DATABASE_URL) as conn:
-        conn.execute("UPDATE questions SET answer = %s WHERE id = %s", (answer, question_id))
+        conn.execute(
+            "UPDATE questions SET answer = %s, first_words = %s, full_answer = %s WHERE id = %s",
+            (answer, first_words, full_answer, question_id),
+        )
 
     yield "\n\nSources:\n" + source_list
 
@@ -152,6 +164,7 @@ def write_answer(prompt, question_id, source_list):
 
 @app.post("/ask")
 def ask(question: Question):
+    start = time.time()
     if len(question.text) > 500:
         raise HTTPException(400, "Question is too long")
     with psycopg.connect(DATABASE_URL) as conn:
@@ -159,11 +172,8 @@ def ask(question: Question):
     if today >= DAILY_LIMIT:
         raise HTTPException(429, "The demo has hit its daily limit. Please try again tomorrow.")
 
-    start = time.time()
     q = str(model.encode(question.text).tolist())
     found = search(q)
-    searched = time.time()
-    print("search:", round(searched - start, 2), flush=True)
 
     # only typed, clean, on topic questions can show up on the site
     embedding = None
@@ -189,4 +199,4 @@ def ask(question: Question):
         source_list += f"[{i}] {file} > {heading}\n"
 
     prompt = f"{sources}Question: {question.text}"
-    return StreamingResponse(write_answer(prompt, question_id, source_list), media_type="text/event-stream")
+    return StreamingResponse(write_answer(prompt, question_id, source_list, start), media_type="text/event-stream")

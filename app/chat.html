@@ -19,6 +19,7 @@
   form { display: flex; gap: 8px; }
   input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 8px; border: 1px solid #2c2f36; background: #1a1c21; color: inherit; font: inherit; }
   button { padding: 10px 18px; border: 0; border-radius: 8px; background: #3a3f4a; color: inherit; font: inherit; cursor: pointer; }
+  #stats { margin: -12px 0 20px; font-size: 14px; color: #9a9fab; }
   #examples { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
   #examples button { padding: 6px 12px; font-size: 14px; background: #1f2229; border: 1px solid #2c2f36; }
   #popular { margin-bottom: 20px; }
@@ -36,6 +37,7 @@
 <main>
   <h1>FastAPI docs assistant</h1>
   <p class="sub">Answers come only from the FastAPI documentation, with the sources it used.</p>
+  <p id="stats" hidden></p>
   <div id="examples">
     <button type="button">How do I make a query parameter optional?</button>
     <button type="button">How do I return a custom status code?</button>
@@ -147,7 +149,20 @@ async function loadPopular() {
   }
 }
 
+async function loadStats() {
+  const response = await fetch("/stats");
+  if (!response.ok) return;
+  const stats = await response.json();
+  if (stats.full_answer === null) return;
+  const line = document.getElementById("stats");
+  line.textContent = "Typical wait over " + stats.answers + " answers: "
+    + stats.first_words.toFixed(1) + " s for the first words, "
+    + stats.full_answer.toFixed(1) + " s for the full answer.";
+  line.hidden = false;
+}
+
 loadPopular();
+loadStats();
 </script>
 </body>
 </html>
